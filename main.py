@@ -1,4 +1,8 @@
 from pathlib import Path
+import pandas as pd
+from datetime import datetime
+from rich.console import Console
+from rich.table import Table
 from src.pvgis import get_hourly_pv
 from src.solar import (
     combine_arrays,
@@ -23,14 +27,24 @@ from src.system import (
     INTERVAL_HOURS,
 )
 
-PVGIS_SYSTEM_LOSS = 0
+# Full print rather than a truncated summary
+FULL_PRINT = True
+
+if FULL_PRINT == True:
+    pd.set_option('display.max_rows', None)
+    pd.set_option('display.max_columns', None)
+    pd.set_option('display.width', None)
+    pd.set_option('display.max_colwidth', None)
+
+# Loss due to inefficiencies, in %
+PVGIS_SYSTEM_LOSS = 14
 
 # Property and roof details
 LATITUDE = 54.208555
 LONGITUDE = -8.515080
 ROOF_TILT = 30    # degrees
-EAST_FACING_PANELS = 9
-WEST_FACING_PANELS = 13
+EAST_FACING_PANELS = 10
+WEST_FACING_PANELS = 12
 PANEL_WATTAGE = 0.450    # kW
 
 # East-facing panels
@@ -103,6 +117,40 @@ average_monthly_generation = (
     )
 )
 
+
+console = Console()
+
+def print_styled(df, decimals=3):
+
+    if not FULL_PRINT:
+        print(df.round(decimals))
+        return
+
+    table = Table()
+
+    table.add_column("Index")
+
+    for col in df.columns:
+        table.add_column(str(col), justify="right")
+
+    for i, (index, row) in enumerate(df.iterrows()):
+        
+        # Format index as date
+        if isinstance(index, tuple) and len(index) == 3:
+            year, month, month_name = index
+            index = datetime(year, month, 1).strftime("%Y - %B")
+
+        style = "on grey30" if i % 2 == 0 else "on grey7"
+
+        table.add_row(
+            str(index),
+            *[f"{v:.{decimals}f}" if isinstance(v, (int, float)) else str(v)
+              for v in row],
+            style=style
+        )
+
+    console.print(table)
+
 # # Plot monthly chart
 # plot_monthly_generation(
 #     monthly_generation
@@ -132,13 +180,13 @@ print("\nCombined data:")
 print(solar.head())
 
 print("\nAnnual generation:")
-print(annual_generation.round(3))
+print_styled(annual_generation)
 
-print("\nMonthly generation:")
-print(monthly_generation.round(3))
+# print("\nMonthly generation:")
+# print_styled(monthly_generation.round(3))
 
 # print("\nDaily generation:")
-# print(daily_generation.round(3))
+# print_styled(daily_generation.round(3))
 
 print("\nAverage daily generation for each month:")
-print(average_monthly_generation.round(3))
+print_styled(average_monthly_generation)
